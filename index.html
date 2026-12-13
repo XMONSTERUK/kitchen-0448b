@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>مطبخ 360° — طلب تفصيل 0448</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { --pill: rgba(28,28,30,.62); --pill-hi: rgba(255,255,255,.92); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #c9c7c0; font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+canvas#c.dragging { cursor: grabbing; }
+.brand { position: fixed; top: 14px; right: 16px; color: #fff; font-weight: 600; font-size: 14px; letter-spacing: .2px; text-shadow: 0 1px 3px rgba(0,0,0,.45); pointer-events: none; }
+.brand small { display: block; font-weight: 400; font-size: 11.5px; opacity: .85; margin-top: 2px; }
+.hint { position: fixed; top: 12px; left: 14px; display: flex; align-items: center; gap: 8px; background: var(--pill); color: #fff; font-size: 12.5px; padding: 6px 6px 6px 12px; border-radius: 999px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: opacity .6s; pointer-events: none; direction: rtl; }
+.hint .ic { width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; }
+.hint.hide { opacity: 0; }
+.bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 20px); gap: 4px; padding: 4px; background: var(--pill); border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+.bar button { border: 0; background: transparent; color: #fff; font: 500 13px/1 "IBM Plex Sans Arabic", system-ui, sans-serif; padding: 9px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; }
+.bar button:hover { background: rgba(255,255,255,.14); }
+.bar button.on { background: var(--pill-hi); color: #1c1c1e; }
+.bar .sep { width: 1px; background: rgba(255,255,255,.22); margin: 6px 2px; }
+.corner { position: fixed; bottom: 16px; left: 16px; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--pill); color: #fff; cursor: pointer; display: grid; place-items: center; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.corner:hover { background: rgba(28,28,30,.8); }
+#loader { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 40% 35%, #a9a7a1, #5d5b57); color: #fff; z-index: 10; transition: opacity .7s; }
+#loader.gone { opacity: 0; pointer-events: none; }
+#loader .ring { width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; animation: spin 1s linear infinite; margin: 0 auto 12px; }
+#loader p { margin: 0; font-size: 13px; opacity: .9; text-align: center; }
+#err { display: none; position: fixed; inset: 0; place-items: center; background: #3a3936; color: #fff; z-index: 11; padding: 24px; text-align: center; font-size: 14px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 560px) {
+.bar { border-radius: 22px; bottom: 10px; }
+.bar .sep { display: none; }
+.bar button { padding: 8px 10px; font-size: 12px; }
+.brand { font-size: 13px; }
+.hint { font-size: 11.5px; }
+.corner { bottom: 104px; }
+}
+</style>
+<script type="importmap">
+{ "imports": {
+"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="عرض ثلاثي الأبعاد للمطبخ"></canvas>
+<div class="brand">مطبخ — طلب تفصيل 0448<small>تصميم ثلاثي الأبعاد · عرض 360°</small></div>
+<div class="hint" id="hint">
+<span>اسحب للنظر حولك</span>
+<span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></span>
+</div>
+<div class="bar" role="toolbar">
+<button id="bPano" class="on">360° من الداخل</button>
+<button id="bBack">جدار الغاز</button>
+<button id="bLeft">جدار المغسلة</button>
+<button id="bRight">الثلاجة</button>
+<button id="bOrbit">منظر خارجي</button>
+<span class="sep"></span>
+<button id="bDims">المقاسات</button>
+<button id="bReset" title="إعادة الضبط">↺</button>
+</div>
+<button class="corner" id="bFull" title="ملء الشاشة" aria-label="ملء الشاشة">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+</button>
+<div id="loader"><div><div class="ring"></div><p>جارٍ تجهيز المطبخ…</p></div></div>
+<div id="err">تعذّر تشغيل العرض ثلاثي الأبعاد على هذا الجهاز (WebGL غير متاح).</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const canvas = document.getElementById('c');
+let renderer;
+try {
+renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+document.getElementById('loader').classList.add('gone');
+document.getElementById('err').style.display = 'grid';
+throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+RectAreaLightUniformsLib.init();
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#cfcdc6');
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.42;
+const camera = new THREE.PerspectiveCamera(72, 1, 0.03, 60);
+let _seed = 20261206;
+const rnd = () => { _seed = (_seed * 16807) % 2147483647; return (_seed - 1) / 2147483646; };
+const R = (a, b) => a + rnd() * (b - a);
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function toTex(c, { srgb = true, repeat = true } = {}) {
+const t = new THREE.CanvasTexture(c);
+if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+t.anisotropy = maxAniso;
+return t;
+}
+function drawVeins(ctx, W, H, o) {
+for (let v = 0; v < o.count; v++) {
+let x = R(-0.1, 1.1) * W, y = R(-0.1, 1.1) * H;
+let ang = o.angle + R(-o.spread, o.spread);
+const steps = Math.floor(R(o.len[0], o.len[1]));
+const lw = R(o.width[0], o.width[1]);
+const a = R(o.alpha[0], o.alpha[1]);
+const pts = [[x, y]];
+for (let s = 0; s < steps; s++) { ang += R(-0.32, 0.32); x += Math.cos(ang) * 7; y += Math.sin(ang) * 7; pts.push([x, y]); }
+const stroke = (w, al) => {
+ctx.lineWidth = w; ctx.strokeStyle = `rgba(${o.rgb},${al})`;
+ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+ctx.stroke();
+};
+stroke(lw * 5, a * 0.09); stroke(lw * 2.2, a * 0.22); stroke(lw, a);
+const nb = Math.floor(R(0, 3));
+for (let b = 0; b < nb; b++) {
+const p = pts[Math.floor(R(0, pts.length))];
+let bx = p[0], by = p[1], ba = ang + R(-1.4, 1.4);
+ctx.lineWidth = lw * 0.6; ctx.strokeStyle = `rgba(${o.rgb},${a * 0.7})`;
+ctx.beginPath(); ctx.moveTo(bx, by);
+const bs = Math.floor(R(8, 40));
+for (let s = 0; s < bs; s++) { ba += R(-0.4, 0.4); bx += Math.cos(ba) * 6; by += Math.sin(ba) * 6; ctx.lineTo(bx, by); }
+ctx.stroke();
+}
+}
+}
+function clouds(ctx, W, H, n, rgb, alpha, rmin, rmax) {
+for (let i = 0; i < n; i++) {
+const x = R(0, W), y = R(0, H), r = R(rmin, rmax);
+const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+g.addColorStop(0, `rgba(${rgb},${alpha})`); g.addColorStop(1, `rgba(${rgb},0)`);
+ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+}
+function marbleWhite() {
+const W = 2048, H = 512, [c, ctx] = mkCanvas(W, H);
+ctx.fillStyle = '#f3f2ee'; ctx.fillRect(0, 0, W, H);
+clouds(ctx, W, H, 70, '214,214,210', 0.18, 60, 260);
+clouds(ctx, W, H, 40, '255,255,255', 0.35, 60, 220);
+if ('filter' in ctx) ctx.filter = 'blur(0.7px)';
+drawVeins(ctx, W, H, { count: 26, angle: 0.35, spread: 0.6, len: [60, 220], width: [0.8, 2.6], alpha: [0.25, 0.6], rgb: '118,120,126' });
+drawVeins(ctx, W, H, { count: 40, angle: 0.4, spread: 1.2, len: [20, 90], width: [0.4, 1.0], alpha: [0.15, 0.35], rgb: '150,150,156' });
+if ('filter' in ctx) ctx.filter = 'none';
+return toTex(c);
+}
+function marbleGray() {
+const W = 2048, H = 512, [c, ctx] = mkCanvas(W, H);
+ctx.fillStyle = '#c3c3c0'; ctx.fillRect(0, 0, W, H);
+clouds(ctx, W, H, 90, '160,160,158', 0.22, 60, 240);
+clouds(ctx, W, H, 70, '222,222,220', 0.25, 50, 200);
+if ('filter' in ctx) ctx.filter = 'blur(0.8px)';
+drawVeins(ctx, W, H, { count: 22, angle: 0.25, spread: 1.0, len: [50, 200], width: [0.5, 1.5], alpha: [0.18, 0.4], rgb: '240,240,238' });
+drawVeins(ctx, W, H, { count: 30, angle: 0.4, spread: 1.4, len: [15, 70], width: [0.4, 1], alpha: [0.12, 0.3], rgb: '120,120,118' });
+if ('filter' in ctx) ctx.filter = 'none';
+return toTex(c);
+}
+function floorTiles() {
+const T = 640, N = 3, W = T * N, [c, ctx] = mkCanvas(W, W);
+for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+ctx.save(); ctx.beginPath(); ctx.rect(i * T, j * T, T, T); ctx.clip();
+const base = Math.round(R(150, 162));
+ctx.fillStyle = `rgb(${base},${base + 1},${base + 3})`; ctx.fillRect(i * T, j * T, T, T);
+ctx.translate(i * T, j * T);
+clouds(ctx, T, T, 30, '120,121,124', 0.18, 50, 180);
+clouds(ctx, T, T, 22, '196,197,199', 0.18, 50, 160);
+if ('filter' in ctx) ctx.filter = 'blur(0.8px)';
+drawVeins(ctx, T, T, { count: 9, angle: R(0, Math.PI), spread: 0.7, len: [40, 140], width: [0.6, 1.8], alpha: [0.25, 0.6], rgb: '236,236,236' });
+if ('filter' in ctx) ctx.filter = 'none';
+ctx.restore();
+}
+ctx.strokeStyle = 'rgba(70,70,72,0.85)'; ctx.lineWidth = 3;
+for (let i = 0; i <= N; i++) {
+ctx.beginPath(); ctx.moveTo(i * T, 0); ctx.lineTo(i * T, W); ctx.stroke();
+ctx.beginPath(); ctx.moveTo(0, i * T); ctx.lineTo(W, i * T); ctx.stroke();
+}
+return toTex(c);
+}
+function woodGrain() {
+const W = 512, H = 1024, [c, ctx] = mkCanvas(W, H);
+ctx.fillStyle = '#a48a76'; ctx.fillRect(0, 0, W, H);
+let x = 0;
+while (x < W) {
+const bw = R(8, 46), tone = R(-1, 1);
+ctx.fillStyle = tone > 0 ? `rgba(200,176,152,${tone * 0.28})` : `rgba(104,80,62,${-tone * 0.28})`;
+ctx.fillRect(x, 0, bw, H); x += bw;
+}
+for (let i = 0; i < 260; i++) {
+const x0 = R(0, W), amp = R(0.5, 4), k = Math.floor(R(1, 4)), ph = R(0, 6.28);
+const dark = rnd() < 0.62;
+ctx.strokeStyle = dark ? `rgba(84,62,46,${R(0.05, 0.22)})` : `rgba(220,200,178,${R(0.04, 0.16)})`;
+ctx.lineWidth = R(0.5, 2.2);
+for (const off of [-W, 0, W]) {
+ctx.beginPath();
+for (let y = 0; y <= H; y += 8) {
+const xx = x0 + off + Math.sin(y / H * Math.PI * 2 * k + ph) * amp;
+y === 0 ? ctx.moveTo(xx, y) : ctx.lineTo(xx, y);
+}
+ctx.stroke();
+}
+}
+return toTex(c);
+}
+function skyTex() {
+const [c, ctx] = mkCanvas(256, 256);
+const g = ctx.createLinearGradient(0, 0, 0, 256);
+g.addColorStop(0, '#9ccaf2'); g.addColorStop(0.65, '#d9ecfb'); g.addColorStop(1, '#eef4f6');
+ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+clouds(ctx, 256, 150, 14, '255,255,255', 0.5, 15, 45);
+ctx.fillStyle = 'rgba(190,184,170,.9)';
+ctx.fillRect(0, 200, 90, 56); ctx.fillRect(100, 214, 70, 42); ctx.fillRect(180, 192, 76, 64);
+return toTex(c, { repeat: false });
+}
+const tex = { marble: marbleWhite(), splash: marbleGray(), floor: floorTiles(), wood: woodGrain() };
+const M = {
+cream: new THREE.MeshStandardMaterial({ color: '#e1dfcf', roughness: 0.42, metalness: 0 }),
+creamIn: new THREE.MeshStandardMaterial({ color: '#dddbcb', roughness: 0.55 }),
+wood: new THREE.MeshStandardMaterial({ map: tex.wood, color: '#ece6e2', roughness: 0.55 }),
+doorWood: new THREE.MeshStandardMaterial({ map: tex.wood, color: '#8f7a68', roughness: 0.55 }),
+marble: new THREE.MeshPhysicalMaterial({ map: tex.marble, roughness: 0.16, clearcoat: 0.6, clearcoatRoughness: 0.12 }),
+splash: new THREE.MeshStandardMaterial({ map: tex.splash, roughness: 0.28 }),
+floor: new THREE.MeshStandardMaterial({ map: tex.floor, roughness: 0.3 }),
+wall: new THREE.MeshStandardMaterial({ color: '#efede7', roughness: 0.92, emissive: '#efede7', emissiveIntensity: 0.06 }),
+ceiling: new THREE.MeshStandardMaterial({ color: '#f6f5f2', roughness: 0.95, emissive: '#f4f2ee', emissiveIntensity: 0.38 }),
+black: new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.45, metalness: 0.35 }),
+plinth: new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.7 }),
+steel: new THREE.MeshStandardMaterial({ color: '#cfd1d3', roughness: 0.32, metalness: 1 }),
+fridge: new THREE.MeshStandardMaterial({ color: '#c9cbcd', roughness: 0.38, metalness: 0.9 }),
+chrome: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.06, metalness: 1 }),
+blackGlass: new THREE.MeshPhysicalMaterial({ color: '#09090a', roughness: 0.06, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03 }),
+castIron: new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.8, metalness: 0.4 }),
+brass: new THREE.MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.35, metalness: 0.8 }),
+whiteApp: new THREE.MeshStandardMaterial({ color: '#f1f1ef', roughness: 0.3 }),
+granite: new THREE.MeshStandardMaterial({ color: '#55585b', roughness: 0.62 }),
+drum: new THREE.MeshPhysicalMaterial({ color: '#30363b', roughness: 0.05, metalness: 0.2, clearcoat: 1, transparent: true, opacity: 0.85 }),
+alu: new THREE.MeshStandardMaterial({ color: '#2a2622', roughness: 0.45, metalness: 0.6 }),
+glass: new THREE.MeshStandardMaterial({ color: '#2f78c7', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.38 }),
+led: new THREE.MeshBasicMaterial({ color: '#fff3dc' }),
+lamp: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+display: new THREE.MeshBasicMaterial({ color: '#ff8a2a' }),
+screen: new THREE.MeshBasicMaterial({ color: '#8fd8ff' }),
+};
+const cm = v => v / 100;
+function worldUV(g, w, h, d, sx, sy, ox = 0, oy = 0) {
+const uv = g.attributes.uv;
+const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
+const k = f * 4 + i;
+uv.setXY(k, uv.getX(k) * dims[f][0] / sx + ox, uv.getY(k) * dims[f][1] / sy + oy);
+}
+uv.needsUpdate = true;
+}
+function B(x, y, z, w, h, d, mat, o = {}) {
+const W = cm(w), H = cm(h), D = cm(d);
+const g = new THREE.BoxGeometry(W, H, D);
+if (o.uv) worldUV(g, W, H, D, o.uv[0], o.uv[1], o.uv[2] || 0, o.uv[3] || 0);
+const m = new THREE.Mesh(g, mat);
+m.position.set(cm(x) + W / 2, cm(y) + H / 2, cm(z) + D / 2);
+m.castShadow = o.cast !== false; m.receiveShadow = true;
+(o.parent || scene).add(m);
+return m;
+}
+function C(cx, cy, cz, r, len, mat, axis = 'y', o = {}) {
+const g = new THREE.CylinderGeometry(cm(r), cm(o.r2 ?? r), cm(len), o.seg || 32);
+if (axis === 'x') g.rotateZ(Math.PI / 2);
+if (axis === 'z') g.rotateX(Math.PI / 2);
+const m = new THREE.Mesh(g, mat);
+m.position.set(cm(cx), cm(cy), cm(cz));
+m.castShadow = o.cast !== false; m.receiveShadow = true;
+(o.parent || scene).add(m);
+return m;
+}
+const RW = 340, RD = 440, RH = 295;
+function Bw(run, s, y, d, ws, h, wd, mat, o = {}) {
+if (run === 'back') return B(s, y, d, ws, h, wd, mat, o);
+if (run === 'left') return B(d, y, s, wd, h, ws, mat, o);
+return B(RW - d - wd, y, s, wd, h, ws, mat, o);            // 'right': along z, fronts face -x
+}
+function CR(run, s, y, d, r, len, mat, axis, o = {}) {
+const wa = axis === 'y' ? 'y' : run === 'back' ? (axis === 'out' ? 'z' : 'x') : (axis === 'out' ? 'x' : 'z');
+if (run === 'back') return C(s, y, d, r, len, mat, wa, o);
+if (run === 'left') return C(d, y, s, r, len, mat, wa, o);
+return C(RW - d, y, s, r, len, mat, wa, o);
+}
+const W3 = (run, s, y, d) => run === 'back' ? [s, y, d] : run === 'left' ? [d, y, s] : [RW - d, y, s];
+const woodUV = () => [0.62, 1.25, rnd(), rnd()];
+function slab(run, s, y, w, h, dBack, mat, o = {}) {
+return Bw(run, s + 0.15, y + 0.15, dBack, w - 0.3, h - 0.3, 1.8, mat, { uv: mat === M.wood || mat === M.doorWood ? woodUV() : undefined, ...o });
+}
+function bar(run, cs, cy, dFace, len, vertical) {
+if (vertical) {
+Bw(run, cs - 0.6, cy - len / 2, dFace + 2.2, 1.2, len, 1.2, M.black);
+Bw(run, cs - 0.4, cy - len / 2 + 2, dFace, 0.8, 1.2, 2.3, M.black);
+Bw(run, cs - 0.4, cy + len / 2 - 3.2, dFace, 0.8, 1.2, 2.3, M.black);
+} else {
+Bw(run, cs - len / 2, cy - 0.6, dFace + 2.2, len, 1.2, 1.2, M.black);
+Bw(run, cs - len / 2 + 2, cy - 0.4, dFace, 1.2, 0.8, 2.3, M.black);
+Bw(run, cs + len / 2 - 3.2, cy - 0.4, dFace, 1.2, 0.8, 2.3, M.black);
+}
+}
+function steelBar(run, cs, cy, dFace, len, vertical = false) {
+CR(run, cs, cy, dFace + 3.2, 0.9, len, M.steel, vertical ? 'y' : 'along');
+const p = vertical ? [[cs, cy - len / 2 + 3], [cs, cy + len / 2 - 3]] : [[cs - len / 2 + 3, cy], [cs + len / 2 - 3, cy]];
+for (const [ps, py] of p) CR(run, ps, py, dFace + 1.6, 0.6, 3.2, M.steel, 'out');
+}
+function knob(run, s, y, dFace, r = 1.9) {
+CR(run, s, y, dFace + 1.1, r, 2.2, M.steel, 'out', { seg: 28 });
+Bw(run, s - 0.25, y, dFace + 2.2, 0.5, r - 0.3, 0.12, M.black, { cast: false });
+}
+function plane(w, h, mat, x, y, z, rx, ry, o = {}) {
+const m = new THREE.Mesh(new THREE.PlaneGeometry(cm(w), cm(h)), mat);
+m.position.set(cm(x), cm(y), cm(z));
+m.rotation.set(rx, ry, 0, 'YXZ');
+m.receiveShadow = true; m.castShadow = !!o.cast;
+(o.parent || scene).add(m);
+return m;
+}
+tex.floor.repeat.set(RW / 180, RD / 180);
+plane(RW, RD, M.floor, RW / 2, 0, RD / 2, -Math.PI / 2, 0);
+plane(RW, RD, M.ceiling, RW / 2, RH, RD / 2, Math.PI / 2, 0);
+plane(RW, RH, M.wall, RW / 2, RH / 2, 0, 0, 0);                       // back wall
+plane(RD, RH, M.wall, RW, RH / 2, RD / 2, 0, -Math.PI / 2);           // right wall
+plane(RW, RH, M.wall, RW / 2, RH / 2, RD, 0, Math.PI);                // front wall
+plane(RD, RH, M.wall, 0, RH / 2, RD / 2, 0, Math.PI / 2);              // left wall
+{ const az = 70, aw = 105, ay0 = 246, ah = 32, ad = 24;
+  const ac = new THREE.Mesh(new RoundedBoxGeometry(cm(ad), cm(ah), cm(aw), 4, cm(2.5)), M.whiteApp);
+  ac.position.set(cm(ad / 2), cm(ay0 + ah / 2), cm(az)); ac.castShadow = ac.receiveShadow = true; scene.add(ac);
+  B(9, ay0 - 0.2, az - aw / 2 + 4, ad - 12, 0.3, aw - 8, M.castIron, { cast: false });            // air outlet
+  B(ad - 6, ay0 - 1.2, az - aw / 2 + 5, 5, 1, aw - 10, M.whiteApp);                              // louver
+  B(ad - 0.1, ay0 + 9, az - aw / 2 + 4, 0.3, 0.4, aw - 8, M.plinth, { cast: false });             // front seam
+  B(ad - 0.05, ay0 + 4, az + aw / 2 - 14, 0.2, 1.6, 5, M.screen, { cast: false });                // display
+}
+const BZ = 58;      // base carcass depth (doors to 59.8, worktop 62)
+const TZ = 56.2;    // tall carcass (58 with door)
+const UZ = 33.2;    // brown wall units: 35 deep
+const UZT = 56.2;   // beige top tier: 58 deep
+const DH = 72.8;    // base door height 10 → 82.8
+const CT = 4, CY = 86, SY = 90, UY0 = 158, UT = 238, TOP = 288;
+function drawers(run, s0, w, n) {
+  const g = 3, h = (DH - (n - 1) * g) / n;
+  for (let i = 0; i < n; i++) {
+    const y = 10 + i * (h + g);
+    slab(run, s0, y, w, h, BZ, M.cream);
+    if (i < n - 1) Bw(run, s0, y + h, BZ - 3, w, g, 3.6, M.black, { cast: false });
+  }
+}
+function tallOven(run, s0) {                 // 62 wide: 2 drawers · oven · microwave · door
+  Bw(run, s0, 10, 0, 62, TOP - 10, TZ, M.creamIn);
+  Bw(run, s0, 0, 0, 62, 10, TZ - 5, M.plinth);
+  slab(run, s0, 10, 62, 37, TZ, M.cream);
+  Bw(run, s0, 47, TZ - 3, 62, 3, 3.6, M.black, { cast: false });
+  slab(run, s0, 50, 62, 36, TZ, M.cream);
+  Bw(run, s0 + 0.4, 86.2, TZ, 61.2, 59.6, 1.4, M.steel);
+  Bw(run, s0 + 2.5, 88, TZ + 1.4, 57, 43, 0.5, M.blackGlass);
+  Bw(run, s0 + 2.5, 133, TZ + 1.4, 57, 11, 0.5, M.blackGlass);
+  Bw(run, s0 + 26.5, 136.5, TZ + 1.9, 9, 3.6, 0.2, M.display, { cast: false });
+  knob(run, s0 + 10, 138.5, TZ + 1.9, 1.7); knob(run, s0 + 52, 138.5, TZ + 1.9, 1.7);
+  steelBar(run, s0 + 31, 127.5, TZ + 1.9, 48);
+  Bw(run, s0 + 0.4, 146.2, TZ, 61.2, 44.6, 1.4, M.steel);
+  Bw(run, s0 + 2.5, 148.5, TZ + 1.4, 44, 40, 0.5, M.blackGlass);
+  Bw(run, s0 + 47.5, 148.5, TZ + 1.4, 12, 40, 0.5, M.blackGlass);
+  Bw(run, s0 + 49.5, 180, TZ + 1.9, 8, 3, 0.2, M.display, { cast: false });
+  for (let i = 0; i < 3; i++) Bw(run, s0 + 50.5, 158 + i * 6, TZ + 1.9, 6, 3, 0.4, M.steel);
+  slab(run, s0, 191, 62, TOP - 191, TZ, M.cream);
+}
+function porthole(run, cs, cy, front, r) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(cm(r + 1), cm(2.2), 16, 48), M.steel);
+  const [x, y, z] = W3(run, cs, cy, front + 1);
+  ring.position.set(cm(x), cm(y), cm(z)); if (run !== 'back') ring.rotation.y = Math.PI / 2; scene.add(ring);
+  CR(run, cs, cy, front + 0.6, r, 1, M.drum, 'out', { seg: 48 });
+}
+function hob80(run, cs) {
+  const hw = 76, d0 = 7, d1 = 55, hy = SY;
+  Bw(run, cs - hw / 2, hy, d0, hw, 0.6, d1 - d0 + 5, M.blackGlass);
+  for (const [ds, d, r] of [[-19, 19, 3.8], [-19, 43, 4.6], [19, 19, 3.8], [19, 43, 5.4]]) {
+    CR(run, cs + ds, hy + 1.1, d, r + 2.2, 1, M.steel, 'y', { seg: 40 });
+    CR(run, cs + ds, hy + 2.1, d, r, 1.2, M.brass, 'y', { seg: 40 });
+  }
+  const gy = hy + 3.2, gt = 1.1;
+  for (const [a, b] of [[-37, -1], [1, 37]]) {
+    const s0 = cs + a, s1 = cs + b;
+    Bw(run, s0, gy, d0 + 1, s1 - s0, gt, 1.2, M.castIron); Bw(run, s0, gy, d1 - 2.2, s1 - s0, gt, 1.2, M.castIron);
+    Bw(run, s0, gy, d0 + 1, 1.2, gt, d1 - d0 - 2, M.castIron); Bw(run, s1 - 1.2, gy, d0 + 1, 1.2, gt, d1 - d0 - 2, M.castIron);
+    Bw(run, (s0 + s1) / 2 - 0.6, gy, d0 + 1, 1.2, gt, d1 - d0 - 2, M.castIron); Bw(run, s0, gy, 30, s1 - s0, gt, 1.2, M.castIron);
+  }
+  for (let i = 0; i < 4; i++) { CR(run, cs - 27 + i * 18, hy + 1.7, 57.5, 1.9, 2.2, M.steel, 'y', { seg: 28 }); }
+}
+function gola(run, s0, s1, d = BZ) { Bw(run, s0, 82.8, d - 3, s1 - s0, 3.2, 3.6, M.black, { cast: false }); }
+const B110 = 110, B80 = 190, BT1 = 252;
+B(0, 10, 0, B80, 76, BZ, M.creamIn);
+B(0, 0, 0, B80, 10, BZ - 5, M.plinth);
+gola('back', 0, B80);
+slab('back', 62, 10, B110 - 62, DH, BZ, M.cream);
+drawers('back', B110, 80, 3);
+B(0, CY, 0, B80, CT, 62, M.marble, { uv: [4.8, 1.2, 0.1, 0] });
+B(0, SY, 0, B80, UY0 - SY, 1, M.splash, { uv: [4.8, 1.2, 0, 0], cast: false });
+hob80('back', B110 + 40);
+tallOven('back', B80);
+const U80 = 35, UH0 = 115, UH1 = 176;
+B(U80, UY0, 0, UH0 - U80, 80, UZ, M.wood, { uv: [0.62, 1.25, 0.2, 0] });
+slab('back', U80, UY0 - 2, 40, 82, UZ, M.wood); slab('back', U80 + 40, UY0 - 2, 40, 82, UZ, M.wood);
+{ const s0 = UH0, w = UH1 - UH0, vy = UY0 - 2, vh = 7;      // built-in hood: door above, steel pull-out visor below
+  Bw('back', s0, vy + vh, 0, w, UT - vy - vh, UZ, M.wood, { uv: [0.62, 1.25, 0.5, 0] });
+  slab('back', s0, vy + vh, w, UT - vy - vh, UZ, M.wood);
+  Bw('back', s0 + 0.3, vy, 0, w - 0.6, vh, UZ + 4, M.steel);
+  Bw('back', s0 + 3, vy - 0.3, 3, w - 6, 0.3, UZ - 8, M.castIron, { cast: false });
+  Bw('back', s0 + 8, vy - 0.5, UZ - 3, 8, 0.3, 4, M.lamp, { cast: false });
+  Bw('back', s0 + w - 16, vy - 0.5, UZ - 3, 8, 0.3, 4, M.lamp, { cast: false });
+  for (let i = 0; i < 4; i++) Bw('back', s0 + w / 2 - 9 + i * 5, vy + 2.6, UZ + 4, 2.6, 1.4, 0.15, i === 3 ? M.display : M.blackGlass, { cast: false });
+}
+Bw('back', UH1, UY0 - 2, 0, B80 - UH1, 82, 35, M.wood, { uv: [0.62, 1.25, 0.7, 0] });
+B(58, UT, 0, B80 - 58, TOP - UT, UZT, M.creamIn);
+slab('back', 58, UT, 57, TOP - UT, UZT, M.cream); slab('back', 115, UT, 75, TOP - UT, UZT, M.cream);
+const L65 = 62, L80 = 127, L62 = 207, L47 = 269, LF = 316, LF1 = 412;
+B(0, 0, L65, BZ - 5, 10, LF - L65, M.plinth);
+{ const s0 = L65 + 2.5;
+  Bw('left', L65, 10, 0, 2.5, 76, BZ + 1.8, M.cream); Bw('left', L80 - 2.5, 10, 0, 2.5, 76, BZ + 1.8, M.cream);
+  Bw('left', s0, 10, 0, 60, 76, BZ - 2, M.steel);
+  Bw('left', s0 + 0.2, 10.2, BZ, 59.6, DH - 0.4, 1.8, M.steel);
+  Bw('left', s0 + 0.2, 75.5, BZ + 1.8, 59.6, 7, 0.3, M.blackGlass);
+  for (let i = 0; i < 4; i++) CR('left', s0 + 8 + i * 4, 79, BZ + 2.2, 0.9, 0.4, M.steel, 'out');
+  Bw('left', s0 + 48, 78, BZ + 2.15, 8, 2.2, 0.1, M.display, { cast: false });
+  steelBar('left', s0 + 30, 71, BZ + 1.8, 44);
+  gola('left', L65, L80);
+}
+const SZ0 = L80 + 5, SZ1 = L62 - 5, SX0 = 7, SX1 = 53;
+B(0, 10, L80, BZ, 56, L62 - L80, M.creamIn);
+B(0, 66, L80, BZ, 20, SZ0 - L80, M.creamIn); B(0, 66, SZ1, BZ, 20, L62 - SZ1, M.creamIn);
+B(0, 66, SZ0, SX0, 20, SZ1 - SZ0, M.creamIn); B(SX1, 66, SZ0, BZ - SX1, 20, SZ1 - SZ0, M.creamIn);
+slab('left', L80, 10, 40, DH, BZ, M.cream); slab('left', L80 + 40, 10, 40, DH, BZ, M.cream);
+gola('left', L80, L62);
+B(SX0, SY - 22, SZ0, SX1 - SX0, 1, SZ1 - SZ0, M.granite);
+B(SX0, SY - 22, SZ0, SX1 - SX0, 22, 1, M.granite); B(SX0, SY - 22, SZ1 - 1, SX1 - SX0, 22, 1, M.granite);
+B(SX0, SY - 22, SZ0, 1, 22, SZ1 - SZ0, M.granite); B(SX1 - 1, SY - 22, SZ0, 1, 22, SZ1 - SZ0, M.granite);
+C((SX0 + SX1) / 2, SY - 20.9, (SZ0 + SZ1) / 2 + 18, 4.2, 0.4, M.chrome);
+C((SX0 + SX1) / 2, SY - 20.6, (SZ0 + SZ1) / 2 + 18, 2.6, 0.4, M.granite);
+{ const fz = (SZ0 + SZ1) / 2, fx = 3.4;
+  C(fx, SY + 1, fz, 2.6, 2, M.chrome);
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.22, 0), new THREE.Vector3(0, 0.36, 0.03),
+    new THREE.Vector3(0, 0.38, 0.12), new THREE.Vector3(0, 0.33, 0.21), new THREE.Vector3(0, 0.27, 0.22)]);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, cm(1.25), 20, false), M.chrome);
+  tube.position.set(cm(fx), cm(SY + 1.5), cm(fz)); tube.rotation.y = Math.PI / 2; tube.castShadow = true; scene.add(tube);
+  C(fx + 22, SY + 26.6, fz, 1.5, 3, M.chrome);
+  B(fx - 0.8, SY + 10, fz + 2, 1.6, 1.4, 7, M.chrome);
+}
+{ const s0 = L62 + 1.5, w = 59, f = 59;
+  Bw('left', L62, 10, 0, 1.5, 76, BZ + 1.8, M.cream); Bw('left', L47 - 1.5, 10, 0, 1.5, 76, BZ + 1.8, M.cream);
+  Bw('left', s0, 1, 1, w, 83, f - 1, M.whiteApp);
+  Bw('left', s0, 73, f, w, 10, 0.6, M.whiteApp);
+  Bw('left', s0 + 3, 75.5, f + 0.6, 20, 5, 0.2, M.blackGlass, { cast: false });
+  Bw('left', s0 + 7, 77, f + 0.8, 8, 2.2, 0.1, M.screen, { cast: false });
+  CR('left', s0 + 46, 78, f + 1.2, 2.8, 1.6, M.steel, 'out');
+  porthole('left', s0 + w / 2, 40, f, 14);
+  Bw('left', s0, 1, f, w, 3, 0.6, M.plinth);
+}
+B(0, 10, L47, BZ, 76, LF - L47, M.creamIn);
+slab('left', L47, 10, LF - L47, DH, BZ, M.cream);
+gola('left', L47, LF);
+B(0, CY, L65, 62, CT, SZ0 - L65, M.marble, { uv: [4.8, 1.2, 0.5, 0] });
+B(0, CY, SZ1, 62, CT, LF - SZ1, M.marble, { uv: [4.8, 1.2, 0.3, 0] });
+B(0, CY, SZ0, SX0, CT, SZ1 - SZ0, M.marble, { uv: [4.8, 1.2, 0.2, 0] });
+B(SX1, CY, SZ0, 62 - SX1, CT, SZ1 - SZ0, M.marble, { uv: [4.8, 1.2, 0.4, 0] });
+B(0, SY, 0, 1, UY0 - SY, LF, M.splash, { uv: [4.8, 1.2, 0.2, 0], cast: false });
+{ const s0 = LF + 3, w = LF1 - LF - 6, d0 = 2, front = 68, FH = 178, half = w / 2;
+  Bw('left', s0, 1, d0, w, FH - 1, front - 4 - d0, M.fridge);
+  Bw('left', s0 + 0.2, 1.5, front - 4, half - 0.4, FH - 2, 4, M.fridge);
+  Bw('left', s0 + half + 0.2, 1.5, front - 4, half - 0.4, FH - 2, 4, M.fridge);
+  steelBar('left', s0 + half - 4, 105, front, 90, true); steelBar('left', s0 + half + 4, 105, front, 90, true);
+  Bw('left', s0 + half + 10, 102, front + 0.1, 22, 34, 0.3, M.blackGlass, { cast: false });
+  Bw('left', s0 + half + 15, 128, front + 0.45, 12, 2.5, 0.1, M.screen, { cast: false });
+  Bw('left', s0 + 1, 1, front, w - 2, 3, 0.4, M.plinth);
+}
+B(0, 180, LF, UZT, TOP - 180, LF1 - LF, M.creamIn);
+slab('left', LF, 180, 48, TOP - 180, UZT, M.cream); slab('left', LF + 48, 180, 48, TOP - 180, UZT, M.cream);
+B(0, UY0, 0, UZ, 80, LF - 3, M.wood, { uv: [0.62, 1.25, 0.3, 0] });
+slab('left', 35, UY0 - 2, 45, 82, UZ, M.wood);
+for (const [s, w] of [[80, 77], [157, 78], [235, 78]]) { slab('left', s, UY0 - 2, w / 2, 82, UZ, M.wood); slab('left', s + w / 2, UY0 - 2, w / 2, 82, UZ, M.wood); }
+Bw('left', LF - 3, UY0 - 2, 0, 3, 82, 35, M.wood, { uv: [0.62, 1.25, 0.8, 0] });
+B(0, UT, 140, UZT, TOP - UT, LF - 140, M.creamIn);
+slab('left', 140, UT, 88, TOP - UT, UZT, M.cream); slab('left', 228, UT, 88, TOP - UT, UZT, M.cream);
+B(36, UY0 - 0.5, 27, UH0 - 37, 0.4, 1.4, M.led, { cast: false });
+B(27, UY0 - 0.5, 36, 1.4, 0.4, LF - 40, M.led, { cast: false });
+scene.add(new THREE.HemisphereLight('#ffffff', '#9a958a', 0.55));
+for (const z of [110, 310]) for (const x of [95, 245]) {
+  C(x, RH - 0.2, z, 5.5, 0.4, M.lamp, 'y', { cast: false });
+  const sp = new THREE.SpotLight('#fff1dd', 11, 0, Math.PI / 2.6, 0.95, 2);
+  sp.position.set(cm(x), cm(RH - 1), cm(z));
+  sp.target.position.set(cm(x) - 0.25, 0, cm(z) - (z < 200 ? 0.25 : 0));
+  scene.add(sp, sp.target);
+  if (x < 200) { sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -0.0004; sp.shadow.normalBias = 0.02; sp.shadow.camera.near = 0.2; sp.shadow.camera.far = 4; }
+}
+{ const rl = new THREE.RectAreaLight('#ffe9c8', 9, cm(UH0 - 37), cm(6));
+  rl.position.set(cm((36 + UH0) / 2), cm(UY0 - 1), cm(28)); rl.lookAt(cm((36 + UH0) / 2), 0, cm(28)); scene.add(rl); }
+{ const rl = new THREE.RectAreaLight('#ffe9c8', 9, cm(6), cm(LF - 40));
+  rl.position.set(cm(28), cm(UY0 - 1), cm((36 + LF - 4) / 2)); rl.lookAt(cm(28), 0, cm((36 + LF - 4) / 2)); scene.add(rl); }
+{ const sp = new THREE.SpotLight('#ffe2b8', 2.2, 0, Math.PI / 3, 0.9, 2);
+  const cx = cm((UH0 + UH1) / 2);
+  sp.position.set(cx, cm(UY0 - 7), cm(22)); sp.target.position.set(cx, 0, cm(30)); scene.add(sp, sp.target); }
+const dims = new THREE.Group(); dims.visible = false; scene.add(dims);
+function tag(text, x, y, z) {
+  const font = '600 50px "IBM Plex Sans Arabic", system-ui, sans-serif';
+  const [, mctx] = mkCanvas(8, 8); mctx.font = font;
+  const cw = Math.max(256, Math.ceil(mctx.measureText(text).width) + 110);
+  const [c, ctx] = mkCanvas(cw, 128);
+  ctx.fillStyle = 'rgba(24,24,26,0.84)';
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(28, 22, cw - 56, 84, 42) : ctx.rect(28, 22, cw - 56, 84); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = font; ctx.direction = 'rtl';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, cw / 2, 66);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: toTex(c, { repeat: false }), depthTest: false, transparent: true }));
+  s.userData.w = cw / 256; s.scale.set(0.2 * s.userData.w, 0.1, 1); s.renderOrder = 20;
+  s.position.set(cm(x), cm(y), cm(z)); dims.add(s);
+}
+const tagR = (run, text, s, y, d) => tag(text, ...W3(run, s, y, d));
+tagR('back', '110', 86, 58, 64); tagR('back', '80', 150, 58, 64); tagR('back', '62', 221, 210, 62);
+tagR('back', '80', 75, 198, 39); tagR('back', '61 · شفاط مخفي', 145.5, 198, 39); tagR('back', '14', 183, 220, 39);
+tagR('back', '57', 86.5, 272, 62); tagR('back', '75', 152.5, 272, 62);
+tagR('back', 'ارتفاع 80 · عمق 35', 75, 175, 40); tagR('back', 'ارتفاع 50 · عمق 58', 152.5, 252, 62);
+tagR('left', 'صحون 65', 94.5, 58, 64); tagR('left', '80 · مغسلة', 167, 58, 64); tagR('left', 'غسالة 62', 238, 58, 64); tagR('left', '47', 292.5, 58, 64);
+tagR('left', 'ثلاجة 96 · ارتفاع 180', 364, 120, 74); tagR('left', '96 · ارتفاع 108', 364, 236, 62);
+tagR('left', '80', 57.5, 198, 39); tagR('left', '77', 118.5, 198, 39); tagR('left', '78', 196, 198, 39); tagR('left', '78', 274, 198, 39);
+tagR('left', 'مكيف · مسافة 140', 70, 286, 22); tagR('left', '88', 184, 263, 62); tagR('left', '88', 272, 263, 62);
+const VIEWS = {
+center: { pos: new THREE.Vector3(cm(235), cm(155), cm(300)), yaw: 0.62, pitch: -0.06 },
+back: { pos: new THREE.Vector3(cm(140), cm(150), cm(250)), yaw: 0, pitch: -0.06 },
+left: { pos: new THREE.Vector3(cm(250), cm(150), cm(170)), yaw: Math.PI / 2, pitch: -0.06 },
+right: { pos: new THREE.Vector3(cm(250), cm(150), cm(230)), yaw: 2.05, pitch: -0.06 },
+};
+let vp = 'center';
+const EYE = VIEWS[vp].pos.clone();
+const view = { yaw: VIEWS[vp].yaw, pitch: -0.06, fov: 78, tYaw: VIEWS[vp].yaw, tPitch: -0.06, tFov: 78 };
+const baseFov = () => (canvas.clientWidth < canvas.clientHeight ? 92 : 78);
+let mode = 'pano';
+const orbit = new OrbitControls(camera, canvas);
+orbit.enabled = false; orbit.enableDamping = true; orbit.dampingFactor = 0.08;
+orbit.minDistance = 2.2; orbit.maxDistance = 13; orbit.maxPolarAngle = Math.PI * 0.49;
+const pointers = new Map();
+let lastPinch = 0, interacted = false;
+const hint = document.getElementById('hint');
+function firstTouch() { if (!interacted) { interacted = true; setTimeout(() => hint.classList.add('hide'), 700); } }
+canvas.addEventListener('pointerdown', e => {
+firstTouch();
+if (mode !== 'pano') return;
+canvas.setPointerCapture(e.pointerId);
+pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+canvas.classList.add('dragging');
+if (pointers.size === 2) { const [a, b] = [...pointers.values()]; lastPinch = Math.hypot(a.x - b.x, a.y - b.y); }
+});
+canvas.addEventListener('pointermove', e => {
+if (mode !== 'pano' || !pointers.has(e.pointerId)) return;
+const p = pointers.get(e.pointerId);
+const dx = e.clientX - p.x, dy = e.clientY - p.y;
+p.x = e.clientX; p.y = e.clientY;
+if (pointers.size === 1) {
+const k = THREE.MathUtils.degToRad(view.fov) / canvas.clientHeight;
+view.tYaw += dx * k; view.tPitch += dy * k;
+view.tPitch = THREE.MathUtils.clamp(view.tPitch, -1.45, 1.45);
+} else if (pointers.size === 2) {
+const [a, b] = [...pointers.values()];
+const d = Math.hypot(a.x - b.x, a.y - b.y);
+if (lastPinch > 0) view.tFov = THREE.MathUtils.clamp(view.tFov * lastPinch / d, 30, 105);
+lastPinch = d;
+}
+});
+const endPtr = e => { pointers.delete(e.pointerId); if (!pointers.size) canvas.classList.remove('dragging'); lastPinch = 0; };
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', e => {
+firstTouch();
+if (mode !== 'pano') return;
+e.preventDefault();
+view.tFov = THREE.MathUtils.clamp(view.tFov * (1 + e.deltaY * 0.001), 30, 105);
+}, { passive: false });
+canvas.addEventListener('keydown', e => {
+if (mode !== 'pano') return;
+const s = 0.08;
+if (e.key === 'ArrowLeft') view.tYaw += s;
+if (e.key === 'ArrowRight') view.tYaw -= s;
+if (e.key === 'ArrowUp') view.tPitch = Math.min(1.45, view.tPitch + s);
+if (e.key === 'ArrowDown') view.tPitch = Math.max(-1.45, view.tPitch - s);
+});
+const btn = id => document.getElementById(id);
+function setMode(m) {
+mode = m;
+btn('bPano').classList.toggle('on', m === 'pano' && vp === 'center');
+btn('bBack').classList.toggle('on', m === 'pano' && vp === 'back');
+btn('bRight').classList.toggle('on', m === 'pano' && vp === 'right');
+btn('bLeft').classList.toggle('on', m === 'pano' && vp === 'left');
+btn('bOrbit').classList.toggle('on', m === 'orbit');
+orbit.enabled = m === 'orbit';
+const k = m === 'pano' ? 1 : 2.4;
+dims.children.forEach(t => t.scale.set(0.2 * k * t.userData.w, 0.1 * k, 1));
+scene.background.set(m === 'pano' ? '#cfcdc6' : '#dedcd6');
+if (m === 'orbit') {
+camera.fov = canvas.clientWidth < canvas.clientHeight ? 62 : 45;
+camera.position.set(cm(620), cm(480), cm(900));
+orbit.target.set(cm(150), cm(110), cm(190));
+camera.updateProjectionMatrix(); orbit.update();
+}
+}
+function goView(name) {
+vp = name;
+const v = VIEWS[name];
+view.tYaw = v.yaw + Math.round((view.yaw - v.yaw) / (Math.PI * 2)) * Math.PI * 2;
+view.tPitch = v.pitch; view.tFov = baseFov();
+setMode('pano');
+}
+function resetView() { if (mode === 'orbit') setMode('orbit'); else goView(vp); }
+btn('bPano').onclick = () => { firstTouch(); goView('center'); };
+btn('bBack').onclick = () => { firstTouch(); goView('back'); };
+btn('bRight').onclick = () => { firstTouch(); goView('right'); };
+btn('bLeft').onclick = () => { firstTouch(); goView('left'); };
+btn('bOrbit').onclick = () => { firstTouch(); setMode('orbit'); };
+btn('bDims').onclick = () => { dims.visible = !dims.visible; btn('bDims').classList.toggle('on', dims.visible); };
+btn('bReset').onclick = resetView;
+btn('bFull').onclick = async () => {
+try {
+if (document.fullscreenElement) await document.exitFullscreen();
+else await document.documentElement.requestFullscreen();
+} catch (e) {  }
+};
+function resize() {
+const w = canvas.clientWidth, h = canvas.clientHeight;
+renderer.setSize(w, h, false);
+camera.aspect = w / h;
+if (mode === 'pano' && !interacted) { view.fov = view.tFov = baseFov(); }
+camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+const dir = new THREE.Vector3();
+function frame() {
+if (mode === 'pano') {
+view.yaw += (view.tYaw - view.yaw) * 0.16;
+view.pitch += (view.tPitch - view.pitch) * 0.16;
+view.fov += (view.tFov - view.fov) * 0.16;
+EYE.lerp(VIEWS[vp].pos, 0.07);
+camera.position.copy(EYE);
+dir.set(-Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch), -Math.cos(view.yaw) * Math.cos(view.pitch));
+camera.lookAt(EYE.x + dir.x, EYE.y + dir.y, EYE.z + dir.z);
+if (Math.abs(camera.fov - view.fov) > 0.01) { camera.fov = view.fov; camera.updateProjectionMatrix(); }
+} else {
+orbit.update();
+}
+renderer.render(scene, camera);
+}
+setMode('pano');
+renderer.setAnimationLoop(frame);
+requestAnimationFrame(() => requestAnimationFrame(() => {
+document.getElementById('loader').classList.add('gone');
+setTimeout(() => { if (!interacted) hint.classList.add('hide'); }, 12000);
+}));
+</script>
+</body>
+</html>
